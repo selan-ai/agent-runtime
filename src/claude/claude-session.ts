@@ -1,4 +1,5 @@
 import { randomUUID, type UUID } from 'node:crypto'
+import { realpath } from 'node:fs/promises'
 import { PassThrough } from 'node:stream'
 import { setTimeout as delay } from 'node:timers/promises'
 import { query, type McpServerStatus, type Options, type Query, type SDKMessage, type SDKResultMessage } from '@anthropic-ai/claude-agent-sdk'
@@ -53,7 +54,8 @@ export class ClaudeSession extends BaseSession {
   /** A new session gets its id here; a resumed one keeps its own, its file written back first. Opened once Claude Code answers. */
   static async open(d: { provider: ClaudeProvider; session: SessionOptions }): Promise<ClaudeSession> {
     const id = d.session.resume?.id ?? randomUUID()
-    const file = historyFile(d.provider.options.env.HOME, d.session.cwd, id)
+    // Claude Code files a session under the directory's real path, links resolved.
+    const file = historyFile(d.provider.options.env.HOME, await realpath(d.session.cwd), id)
     if (d.session.resume !== null) await restoreHistory(file, d.session.resume)
     const options = claudeOptions({ provider: d.provider, token: await d.provider.token(), id, session: d.session })
     const session = new ClaudeSession({ options, observer: d.session.observer, id, file })

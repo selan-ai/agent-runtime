@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -59,7 +59,8 @@ export class Fixture {
   }
 
   static async start(t: TestContext, provider: Provider): Promise<Fixture> {
-    const root = await realpath(await mkdtemp(join(tmpdir(), 'agent-runtime-')))
+    // Not resolved: on macOS the temporary directory is reached through a link, as a caller's cwd may be.
+    const root = await mkdtemp(join(tmpdir(), 'agent-runtime-'))
     t.after(() => rm(root, { recursive: true, force: true }))
     const bodies: string[] = []
     const mcpAuthorizations: (string | undefined)[] = []
