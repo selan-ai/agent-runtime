@@ -1,4 +1,4 @@
-import { relative } from 'node:path'
+import { join } from 'node:path'
 import type { z } from 'zod'
 import { BaseSession } from '#base-session'
 import { OpenFailed } from '#errors'
@@ -56,6 +56,11 @@ function mcpConfig(server: McpServer) {
     : { command: server.command, args: [...server.args], env: { ...server.env } }
 }
 
+/** Codex finds a thread's rollout by the id at the end of its name, wherever under `sessions` it is. */
+function restoredFile(codexHome: string, id: string): string {
+  return join(codexHome, 'sessions', 'restored', `rollout-2000-01-01T00-00-00-${id}.jsonl`)
+}
+
 async function openThread(server: AppServer, session: SessionOptions): Promise<z.infer<typeof ThreadOpened>['thread']> {
   await server.initialize()
   const thread = {
@@ -76,19 +81,17 @@ async function openThread(server: AppServer, session: SessionOptions): Promise<z
 export class CodexSession extends BaseSession {
   private readonly server: AppServer
   private readonly threadId: string
-  private readonly home: string
   private readonly file: string
   private readonly effort: string | null
   /** The running turn's id, from Codex's answer to `turn/start`. */
   private turnId: Promise<string> | null = null
   private reply = ''
 
-  private constructor(d: { server: AppServer; thread: z.infer<typeof ThreadOpened>['thread']; home: string; session: SessionOptions }) {
+  private constructor(d: { server: AppServer; thread: z.infer<typeof ThreadOpened>['thread']; session: SessionOptions }) {
     super(d.session.observer)
     this.server = d.server
     this.threadId = d.thread.id
-    this.home = d.home
-    this.file = relative(d.home, d.thread.path)
+    this.file = d.thread.path
     this.effort = d.session.effort === null ? null : EFFORTS[d.session.effort]
   }
 
@@ -98,8 +101,7 @@ export class CodexSession extends BaseSession {
    */
   static async open(d: { provider: CodexProvider; session: SessionOptions }): Promise<CodexSession> {
     const { options } = d.provider
-    const home = options.env.CODEX_HOME
-    if (d.session.resume !== null) await restoreHistory(home, d.session.resume)
+    if (d.session.resume !== null) await restoreHistory(restoredFile(options.env.CODEX_HOME, d.session.resume.id), d.session.resume)
     const launch = {
       executable: options.codexPathOverride ?? codexBinary(),
       args: ['--config', `openai_base_url=${JSON.stringify(d.provider.baseUrl)}`],
@@ -112,7 +114,7 @@ export class CodexSession extends BaseSession {
       events: { notification: (method, params) => session?.notified(method, params), lost: () => session?.lost() },
     })
     try {
-      session = new CodexSession({ server, thread: await openThread(server, d.session), home, session: d.session })
+      session = new CodexSession({ server, thread: await openThread(server, d.session), session: d.session })
       return session
     } catch {
       await server.stop()
@@ -125,7 +127,7 @@ export class CodexSession extends BaseSession {
   }
 
   history(): Promise<SessionHistory> {
-    return readHistory(this.home, this.threadId, this.file)
+    return readHistory(this.file, this.threadId)
   }
 
   async mcpServers(): Promise<readonly McpServerState[]> {

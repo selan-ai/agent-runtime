@@ -128,8 +128,9 @@ export function scenario(agent: Agent): void {
     })
     const history = await first.history()
 
-    await t.test('a session that does not exist is not opened', step, async () => {
-      await assert.rejects(runtime.open({ ...options, resume: { ...history, id: randomUUID() } }), OpenFailed)
+    await t.test('a history that is no session is not opened', step, async () => {
+      const broken = { id: randomUUID(), data: new TextEncoder().encode('not a session\n') }
+      await assert.rejects(runtime.open({ ...options, resume: broken }), OpenFailed)
     })
 
     const second = await runtime.open({ ...options, effort: Effort.high, resume: history })

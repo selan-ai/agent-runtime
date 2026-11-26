@@ -99,7 +99,7 @@ await session.reconnectMcpServer('gitlab')</code></pre>
 
 <h2>7. Resume and close</h2>
 <p>A session's history is the agent's own file for it. Keep it anywhere; resuming writes it back under the agent's home, on this machine or another, and goes on in the same <code>cwd</code>.</p>
-<pre><code class="ts">const history = await session.history()   // { id, file, data }
+<pre><code class="ts">const history = await session.history()   // { id, data }: store it anywhere
 await session.close()                      // ends the process; safe to call twice
 
 const again = await runtime.open({ ...options, resume: history })</code></pre>

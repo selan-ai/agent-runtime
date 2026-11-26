@@ -43,8 +43,8 @@ export type TurnResult =
   | Readonly<{ kind: typeof TurnEnding.interrupted }>
   | Readonly<{ kind: typeof TurnEnding.failed; reason: string }>
 
-/** An agent's own record of a session: its file, relative to the agent's home, to resume it on any machine. */
-export type SessionHistory = Readonly<{ id: string; file: string; data: Uint8Array }>
+/** An agent's own record of a session, to resume it on any machine. */
+export type SessionHistory = Readonly<{ id: string; data: Uint8Array }>
 
 export type SessionEvent =
   | Readonly<{ kind: typeof SessionEventKind.message; text: string }>

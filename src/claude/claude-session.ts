@@ -1,5 +1,4 @@
 import { randomUUID, type UUID } from 'node:crypto'
-import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { setTimeout as delay } from 'node:timers/promises'
 import { query, type McpServerStatus, type Options, type Query, type SDKMessage, type SDKResultMessage } from '@anthropic-ai/claude-agent-sdk'
@@ -40,14 +39,12 @@ export class ClaudeSession extends BaseSession {
   private readonly query: Query
   private readonly finished: Promise<void>
   private readonly id: string
-  private readonly home: string
   private readonly file: string
   private sent: UUID | null = null
 
-  private constructor(d: { options: Options; observer: SessionObserver; id: string; home: string; file: string }) {
+  private constructor(d: { options: Options; observer: SessionObserver; id: string; file: string }) {
     super(d.observer)
     this.id = d.id
-    this.home = d.home
     this.file = d.file
     this.query = query({ prompt: this.input, options: d.options })
     this.finished = this.read()
@@ -55,11 +52,11 @@ export class ClaudeSession extends BaseSession {
 
   /** A new session gets its id here; a resumed one keeps its own, its file written back first. Opened once Claude Code answers. */
   static async open(d: { provider: ClaudeProvider; session: SessionOptions }): Promise<ClaudeSession> {
-    const home = join(d.provider.options.env.HOME, '.claude')
     const id = d.session.resume?.id ?? randomUUID()
-    if (d.session.resume !== null) await restoreHistory(home, d.session.resume)
+    const file = historyFile(d.provider.options.env.HOME, d.session.cwd, id)
+    if (d.session.resume !== null) await restoreHistory(file, d.session.resume)
     const options = claudeOptions({ provider: d.provider, token: await d.provider.token(), id, session: d.session })
-    const session = new ClaudeSession({ options, observer: d.session.observer, id, home, file: historyFile(d.session.cwd, id) })
+    const session = new ClaudeSession({ options, observer: d.session.observer, id, file })
     try {
       await session.query.initializationResult()
       return session
@@ -74,7 +71,7 @@ export class ClaudeSession extends BaseSession {
   }
 
   history(): Promise<SessionHistory> {
-    return readHistory(this.home, this.id, this.file)
+    return readHistory(this.file, this.id)
   }
 
   async mcpServers(): Promise<readonly McpServerState[]> {

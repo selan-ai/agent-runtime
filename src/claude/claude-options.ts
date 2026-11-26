@@ -1,4 +1,5 @@
 import type { UUID } from 'node:crypto'
+import { join } from 'node:path'
 import type { McpServerConfig, Options, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import type { ContentBlockParam } from '@anthropic-ai/sdk/resources/messages'
 import { McpTransport, type McpServer, type Prompt, type SessionOptions } from '#session'
@@ -10,9 +11,9 @@ function mcpConfig(server: McpServer): McpServerConfig {
     : { type: 'stdio', command: server.command, args: [...server.args], env: { ...server.env } }
 }
 
-/** Where Claude Code keeps a session's file, relative to `~/.claude`: under its working directory, every other character a dash. */
-export function historyFile(cwd: string, id: string): string {
-  return `projects/${cwd.replace(/[^a-zA-Z0-9]/g, '-')}/${id}.jsonl`
+/** Where Claude Code keeps a session's file: under `~/.claude/projects`, by its working directory with every other character a dash. */
+export function historyFile(home: string, cwd: string, id: string): string {
+  return join(home, '.claude', 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'), `${id}.jsonl`)
 }
 
 /**
