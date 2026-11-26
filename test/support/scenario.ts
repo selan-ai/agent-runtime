@@ -123,7 +123,9 @@ export function scenario(agent: Agent): void {
     })
 
     await t.test('close is repeatable and ends the session', step, async () => {
+      const ended = first.ended()
       await Promise.all([first.close(), first.close()])
+      await ended
       await assert.rejects(first.runTurn(prompt('closed')), SessionClosed)
     })
     const history = await first.history()
@@ -206,6 +208,7 @@ export function scenario(agent: Agent): void {
       await until(() => held.length > 0)
       fixture.killAgent()
       assert.deepEqual(await running, { kind: 'failed', reason: 'The agent process ended.' })
+      await third.ended()
       await assert.rejects(third.runTurn(prompt('after death')), SessionClosed)
       await assert.rejects(third.mcpServers())
     })

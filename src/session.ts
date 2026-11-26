@@ -96,4 +96,6 @@ export interface AgentSession {
   history(): Promise<SessionHistory>
   /** Ends the session and its process. Safe to call more than once. */
   close(): Promise<void>
+  /** Resolves once the process has ended, closed or gone by itself. */
+  ended(): Promise<void>
 }

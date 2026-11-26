@@ -14,6 +14,7 @@ export abstract class BaseSession implements AgentSession {
   private readonly observer: SessionObserver
   private turn: PromiseWithResolvers<TurnResult> | null = null
   private closing: Promise<void> | null = null
+  private readonly end = Promise.withResolvers<void>()
 
   constructor(observer: SessionObserver) {
     this.observer = observer
@@ -56,6 +57,10 @@ export abstract class BaseSession implements AgentSession {
     return this.closing
   }
 
+  ended(): Promise<void> {
+    return this.end.promise
+  }
+
   protected emit(event: SessionEvent): void {
     this.observer.event(event)
   }
@@ -74,5 +79,6 @@ export abstract class BaseSession implements AgentSession {
   private async closeOnce(): Promise<void> {
     await this.shutdown()
     this.turn?.resolve(TurnResults.failed('The session was closed.'))
+    this.end.resolve()
   }
 }
