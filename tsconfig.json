@@ -1,0 +1,10 @@
+{
+  "compilerOptions": {
+    "target": "ES2025", "module": "NodeNext", "moduleResolution": "NodeNext", "customConditions": ["source"],
+    "lib": ["ES2025"], "types": ["node"], "declaration": true,
+    "strict": true, "noUncheckedIndexedAccess": true, "verbatimModuleSyntax": true,
+    "rootDir": "src", "outDir": "dist", "skipLibCheck": true,
+    "noEmitOnError": true, "erasableSyntaxOnly": true
+  },
+  "include": ["src/**/*.ts"]
+}

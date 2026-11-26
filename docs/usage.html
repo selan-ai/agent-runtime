@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>agent-runtime · how to use it</title>
+<style>
+  :root { --bg: #fbfbfa; --fg: #1d1d1f; --muted: #6e6e73; --line: #e5e5e3; --code: #f3f3f1; --kw: #8a3ffc; --str: #1a7f37; --com: #8c8c8c; --fn: #0550ae; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.55 Inter, -apple-system, system-ui, sans-serif; }
+  main { padding: 40px 48px 80px; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  h2 { font-size: 18px; margin: 40px 0 8px; padding-top: 16px; border-top: 1px solid var(--line); }
+  p { margin: 6px 0 12px; }
+  .lead { color: var(--muted); margin-bottom: 24px; }
+  pre { background: var(--code); border: 1px solid var(--line); border-radius: 8px; padding: 16px 20px; overflow-x: auto; margin: 8px 0 16px;
+        font: 13.5px/1.6 "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+  code { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; background: var(--code); padding: 1px 5px; border-radius: 4px; }
+  pre code { background: none; padding: 0; font-size: inherit; }
+  .kw { color: var(--kw); } .str { color: var(--str); } .com { color: var(--com); font-style: italic; } .fn { color: var(--fn); }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 16px; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; }
+  @media (max-width: 600px) { main { padding: 24px 16px 60px; } pre { padding: 12px; font-size: 12.5px; } }
+</style>
+</head>
+<body>
+<main>
+<h1>agent-runtime</h1>
+<p class="lead">One session interface for Claude Code and Codex. You give each agent its own SDK options; the model picks the agent.</p>
+
+<h2>1. Create the runtime</h2>
+<p>Each agent gets a provider: where its model is (<code>baseUrl</code>), how it signs in (<code>token</code>), and its own SDK's options for everything else. Nothing is written to disk.</p>
+<pre><code class="ts">import { createRuntime, Effort, ImageType, McpState, McpTransport, NoticeDelivery, TurnEnding } from '@selan/agent-runtime'
+
+const runtime = createRuntime({
+  claude: {
+    baseUrl: `${gateway}/anthropic`,
+    token: currentToken,                                          // () =&gt; Promise&lt;string&gt;
+    options: { env: { HOME: '/home/agent', PATH: '/usr/bin:/bin' }, settings: '/home/agent/settings.json', disallowedTools: ['WebFetch'] },
+  },
+  codex: {
+    baseUrl: `${gateway}/openai/v1`,
+    token: currentToken,
+    options: { env: { HOME: '/home/agent', CODEX_HOME: '/home/agent/.codex', PATH: '/usr/bin:/bin' } },
+  },
+})</code></pre>
+<table>
+  <tr><th>field</th><th>what</th></tr>
+  <tr><td><code>baseUrl</code></td><td>The API the agent's model is behind: Anthropic Messages for Claude, OpenAI Responses for Codex.</td></tr>
+  <tr><td><code>token</code></td><td>Asked for at each session's start, so a key that changed reaches the next session. It goes into the agent's environment as its bearer token (<code>ANTHROPIC_AUTH_TOKEN</code>, <code>CODEX_API_KEY</code>), never on a command line or to disk.</td></tr>
+  <tr><td><code>options</code></td><td>Claude: the Claude Agent SDK's <code>Options</code>, as they are (hooks, plugins, memory, tools). Codex: the Codex SDK's <code>env</code> and <code>codexPathOverride</code>. <code>env</code> is the agent's whole environment and names its home (<code>HOME</code>, <code>CODEX_HOME</code>).</td></tr>
+</table>
+<p>Either agent may be <code>null</code>. Runtimes are independent: a company with several accounts makes one per account.</p>
+
+<h2>2. Open a session</h2>
+<p>The model decides the agent: OpenAI's models (<code>gpt-*</code>, <code>o*</code>, <code>codex-*</code>) run on Codex, every other model on Claude Code. One session is one agent process for all its turns.</p>
+<pre><code class="ts">const session = await runtime.open({
+  cwd: '/workspace',
+  model: 'gpt-5.5',
+  effort: Effort.high,                  // low | medium | high | xhigh | max, or null for the agent's default
+  instructions: 'You work on the payments service.',   // appended to the agent's system prompt
+  mcpServers: [
+    { name: 'gitlab', transport: McpTransport.http, url: `${gateway}/gitlab/mcp`, headers: { Authorization: `Bearer ${token}` } },
+  ],
+  resume: null,                         // or an earlier session.history()
+  observer: { event: event =&gt; console.log(event) },
+})</code></pre>
+
+<h2>3. Run turns</h2>
+<pre><code class="ts">const result = await session.runTurn({ text: 'Fix the failing test.', images: [{ type: ImageType.png, data: bytes }] })
+
+switch (result.kind) {
+  case TurnEnding.completed: return reply(result.reply)
+  case TurnEnding.failed: return fail(result.reason)
+  case TurnEnding.interrupted: return                  // after session.interrupt()
+}</code></pre>
+<p>One turn at a time.</p>
+
+<h2>4. Notices and interrupts</h2>
+<p>A notice is added to the running turn without stopping it. <code>NoticeDelivery.deferred</code> means no turn took it: send it with the next prompt.</p>
+<pre><code class="ts">const delivery = await session.deliverNotice('The gitlab connector failed to connect.')
+if (delivery === NoticeDelivery.deferred) pending.push(text)
+
+await session.interrupt()               // the running turn ends TurnEnding.interrupted; the session goes on</code></pre>
+
+<h2>5. MCP servers</h2>
+<pre><code class="ts">const servers = await session.mcpServers()   // [{ name: 'gitlab', state: McpState.connected }]
+await session.reconnectMcpServer('gitlab')</code></pre>
+<p><code>McpState</code>: <code>connected</code>, <code>pending</code>, <code>failed</code>, <code>needsAuth</code>, <code>disabled</code>.</p>
+
+<h2>6. Events</h2>
+<table>
+  <tr><th>SessionEventKind</th><th>what</th></tr>
+  <tr><td><code>message</code></td><td>The agent's words; a sub-agent's are not included.</td></tr>
+  <tr><td><code>turnEnded</code></td><td>Every turn's end, including turns the agent starts by itself.</td></tr>
+  <tr><td><code>native</code></td><td>Everything the agent reports, as it reports it: an Agent SDK message, or a Codex notification <code>{ method, params }</code>. For a transcript or background work.</td></tr>
+</table>
+
+<h2>7. Resume and close</h2>
+<p>A session's history is the agent's own file for it. Keep it anywhere; resuming writes it back under the agent's home, on this machine or another, and goes on in the same <code>cwd</code>.</p>
+<pre><code class="ts">const history = await session.history()   // { id, file, data }
+await session.close()                      // ends the process; safe to call twice
+
+const again = await runtime.open({ ...options, resume: history })</code></pre>
+
+<h2>8. Errors</h2>
+<table>
+  <tr><th>error</th><th>when</th></tr>
+  <tr><td><code>AgentNotConfigured</code></td><td>The model's agent has <code>null</code> options in this runtime.</td></tr>
+  <tr><td><code>OpenFailed</code></td><td>The agent did not start, or the session to resume does not exist.</td></tr>
+  <tr><td><code>TurnInProgress</code></td><td><code>runTurn</code> while a turn runs.</td></tr>
+  <tr><td><code>SessionClosed</code></td><td><code>runTurn</code> after <code>close</code>, or after the agent process died.</td></tr>
+</table>
+<p>All extend <code>RuntimeError</code>. None quotes a prompt, a reply, an environment value or provider output.</p>
+</main>
+<script>
+  // Keywords, strings and comments coloured, nothing more.
+  for (const block of document.querySelectorAll('pre code')) {
+    const toml = block.classList.contains('toml')
+    const rules = toml
+      ? [[/(#.*)$/gm, 'com'], [/("[^"]*")/g, 'str'], [/^(\[.*\])$/gm, 'kw']]
+      : [[/(\/\/.*)$/gm, 'com'], [/('[^']*'|`[^`]*`)/g, 'str'], [/\b(import|from|const|await|if|null|switch|case|return)\b/g, 'kw'], [/\b(createRuntime|runTurn|open|deliverNotice|interrupt|mcpServers|reconnectMcpServer|sessionId|close)\b(?=\()/g, 'fn']]
+    let html = block.innerHTML
+    const saved = []
+    for (const [pattern, cls] of rules) html = html.replace(pattern, match => { saved.push(`<span class="${cls}">${match}</span>`); return `\u0000${saved.length - 1}\u0000` })
+    block.innerHTML = html.replace(/\u0000(\d+)\u0000/g, (_, i) => saved[i].replace(/\u0000(\d+)\u0000/g, (__, j) => saved[j]))
+  }
+</script>
+</body>
+</html>
