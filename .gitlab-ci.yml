@@ -1,0 +1,7 @@
+# The packed package against the real Claude Code and Codex binaries, with 100% coverage of dist required.
+# As the image's `node` user: Claude Code refuses to skip permissions as root.
+e2e:
+  image: node:26
+  script:
+    - chown -R node:node .
+    - su node -s /bin/sh -c 'npm ci --no-audit --no-fund && npm run e2e'
