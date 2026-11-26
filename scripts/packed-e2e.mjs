@@ -29,8 +29,8 @@ try {
   assert(pkg.files.every(file => file.path.startsWith('dist/') || ['README.md', 'LICENSE', 'NOTICE', 'package.json'].includes(file.path)))
   run('tar', ['-xzf', join(temp, pkg.filename)], temp)
   const app = join(temp, 'package')
-  run('npm', ['install', '--offline', '--ignore-scripts', '--omit=dev', '--no-audit', '--no-fund'], app)
-  run('npm', ['install', '--offline', '--ignore-scripts', '--no-save', '--no-audit', '--no-fund', ...TEST_TOOLS], app)
+  run('npm', ['install', '--prefer-offline', '--ignore-scripts', '--omit=dev', '--no-audit', '--no-fund'], app)
+  run('npm', ['install', '--prefer-offline', '--ignore-scripts', '--no-save', '--no-audit', '--no-fund', ...TEST_TOOLS], app)
   await cp(join(root, 'test'), join(app, 'test'), { recursive: true })
 
   run(process.execPath, [
