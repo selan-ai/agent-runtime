@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 const root = fileURLToPath(new URL('..', import.meta.url))
 const { devDependencies } = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
 const TEST_TOOLS = ['@modelcontextprotocol/sdk', '@types/node', 'typescript'].map(name => `${name}@${devDependencies[name]}`)
-const TESTS = ['test/claude.test.ts', 'test/codex.test.ts']
+const TESTS = ['test/claude.test.ts', 'test/codex.test.ts', 'test/routing.test.ts']
 const temp = await mkdtemp(join(tmpdir(), 'agent-runtime-packed-'))
 
 function run(command, args, cwd) {

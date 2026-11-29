@@ -20,8 +20,11 @@ export type CodexProvider = Provider<Pick<CodexOptions, 'codexPathOverride'> & R
 /** A provider per agent, or null for an agent this runtime does not run. */
 export type AgentProviders = Readonly<{ claude: ClaudeProvider | null; codex: CodexProvider | null }>
 
-/** OpenAI's models run on Codex; every other model, Claude Code's aliases included, on Claude Code. */
-const OPENAI_MODEL = /^(gpt-|o\d|codex-)/
+/**
+ * OpenAI's models run on Codex; every other model, Claude Code's aliases included, on Claude Code. A GPT is named
+ * anywhere in the id, since a gateway may put its own words around it (`claude-selan-openai-gpt-6-sol`).
+ */
+const OPENAI_MODEL = /gpt|^o\d|^codex-/i
 
 export function agentFor(model: string): AgentKind {
   return OPENAI_MODEL.test(model) ? AgentKind.codex : AgentKind.claude

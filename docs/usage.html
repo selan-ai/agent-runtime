@@ -54,7 +54,7 @@ const runtime = createRuntime({
 <p>Either agent may be <code>null</code>. Runtimes are independent: a company with several accounts makes one per account.</p>
 
 <h2>2. Open a session</h2>
-<p>The model decides the agent: OpenAI's models (<code>gpt-*</code>, <code>o*</code>, <code>codex-*</code>) run on Codex, every other model on Claude Code. One session is one agent process for all its turns.</p>
+<p>The model decides the agent: OpenAI's models (an id with <code>gpt</code> anywhere in it, <code>o*</code>, <code>codex-*</code>) run on Codex, every other model on Claude Code. One session is one agent process for all its turns.</p>
 <pre><code class="ts">const session = await runtime.open({
   cwd: '/workspace',
   model: 'gpt-5.5',

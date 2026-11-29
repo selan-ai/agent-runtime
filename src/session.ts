@@ -61,7 +61,7 @@ export interface SessionObserver {
 
 export type SessionOptions = Readonly<{
   cwd: string
-  /** Picks the agent: OpenAI's models run on Codex, every other model on Claude Code. */
+  /** Picks the agent: OpenAI's models (an id naming `gpt` anywhere, `o*`, `codex-*`) run on Codex, every other on Claude Code. */
   model: string
   /** How hard the agent thinks; null leaves the agent's own default. */
   effort: Effort | null
