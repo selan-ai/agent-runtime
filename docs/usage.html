@@ -48,7 +48,7 @@ const runtime = createRuntime({
 <table>
   <tr><th>field</th><th>what</th></tr>
   <tr><td><code>baseUrl</code></td><td>The API the agent's model is behind: Anthropic Messages for Claude, OpenAI Responses for Codex.</td></tr>
-  <tr><td><code>token</code></td><td>Asked for at each session's start, so a key that changed reaches the next session. It goes into the agent's environment as its bearer token (<code>ANTHROPIC_AUTH_TOKEN</code>, <code>CODEX_API_KEY</code>), never on a command line or to disk.</td></tr>
+  <tr><td><code>token</code></td><td>Asked for at each session's start, so a key that changed reaches the next session. Claude Code is given it in its environment as its bearer token (<code>ANTHROPIC_AUTH_TOKEN</code>); Codex on stdin, as an API key it keeps in memory. Never on a command line or to disk.</td></tr>
   <tr><td><code>options</code></td><td>Claude: the Claude Agent SDK's <code>Options</code>, as they are (hooks, plugins, memory, tools). Codex: the Codex SDK's <code>env</code> and <code>codexPathOverride</code>. <code>env</code> is the agent's whole environment and names its home (<code>HOME</code>, <code>CODEX_HOME</code>).</td></tr>
 </table>
 <p>Either agent may be <code>null</code>. Runtimes are independent: a company with several accounts makes one per account.</p>

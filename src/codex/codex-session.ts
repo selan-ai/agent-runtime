@@ -64,8 +64,12 @@ function restoredFile(codexHome: string, id: string): string {
   return join(codexHome, 'sessions', 'restored', `rollout-2000-01-01T00-00-00-${id}.jsonl`)
 }
 
-async function openThread(server: AppServer, session: SessionOptions): Promise<z.infer<typeof ThreadOpened>['thread']> {
+async function openThread(
+  server: AppServer, session: SessionOptions, token: string,
+): Promise<z.infer<typeof ThreadOpened>['thread']> {
   await server.initialize()
+  // app-server reads no API key from its environment: the provider's token goes in on stdin, kept in memory alone.
+  await server.request('account/login/start', { type: 'apiKey', apiKey: token })
   const thread = {
     cwd: session.cwd,
     model: session.model,
@@ -80,7 +84,9 @@ async function openThread(server: AppServer, session: SessionOptions): Promise<z
   return ThreadOpened.parse(answer).thread
 }
 
-const UNREPORTED = ['--config', 'analytics.enabled=false', '--config', 'feedback.enabled=false']
+const UNREPORTED = [
+  '--config', 'analytics.enabled=false', '--config', 'feedback.enabled=false', '--config', 'cli_auth_credentials_store="ephemeral"',
+]
 
 /** One `codex app-server` and one thread for the whole session. */
 export class CodexSession extends BaseSession {
@@ -113,8 +119,9 @@ export class CodexSession extends BaseSession {
       executable: options.codexPathOverride ?? codexBinary(),
       // An unattended session reports nothing home: Codex's analytics and feedback go to OpenAI, not the provider.
       args: ['--config', `openai_base_url=${JSON.stringify(d.provider.baseUrl)}`, ...UNREPORTED],
-      env: { ...options.env, CODEX_API_KEY: await d.provider.token() },
+      env: { ...options.env },
     }
+    const token = await d.provider.token()
     let session: CodexSession | null = null
     const server = new AppServer({
       launch,
@@ -122,7 +129,7 @@ export class CodexSession extends BaseSession {
       events: { notification: (method, params) => session?.notified(method, params), lost: () => session?.lost() },
     })
     try {
-      session = new CodexSession({ server, thread: await openThread(server, d.session), session: d.session })
+      session = new CodexSession({ server, thread: await openThread(server, d.session, token), session: d.session })
       return session
     } catch {
       await server.stop()

@@ -49,13 +49,19 @@ export class Fixture {
   readonly bodies: readonly string[]
   /** The Authorization header of every request to `/mcp`. */
   readonly mcpAuthorizations: readonly (string | undefined)[]
+  /** The bearer each request to the provider carried, the way a gateway reads it. */
+  readonly providerAuthorizations: readonly (string | undefined)[]
 
   // Plain fields, not parameter properties: Node runs these tests from the packed package without a compiler.
-  private constructor(d: { root: string; url: string; bodies: readonly string[]; mcpAuthorizations: readonly (string | undefined)[] }) {
+  private constructor(d: {
+    root: string; url: string; bodies: readonly string[]; mcpAuthorizations: readonly (string | undefined)[]
+    providerAuthorizations: readonly (string | undefined)[]
+  }) {
     this.root = d.root
     this.url = d.url
     this.bodies = d.bodies
     this.mcpAuthorizations = d.mcpAuthorizations
+    this.providerAuthorizations = d.providerAuthorizations
   }
 
   static async start(t: TestContext, provider: Provider): Promise<Fixture> {
@@ -64,6 +70,7 @@ export class Fixture {
     t.after(() => rm(root, { recursive: true, force: true }))
     const bodies: string[] = []
     const mcpAuthorizations: (string | undefined)[] = []
+    const providerAuthorizations: (string | undefined)[] = []
     const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
       const chunks: Buffer[] = []
       for await (const chunk of req) chunks.push(chunk)
@@ -73,6 +80,8 @@ export class Fixture {
         return answerMcp(req, res, body)
       }
       bodies.push(body)
+      // Claude Code sends the token as a bearer (ANTHROPIC_AUTH_TOKEN), Codex as its API key, both in Authorization.
+      providerAuthorizations.push(req.headers.authorization)
       provider(body, res)
     })
     // Codex asks for a WebSocket first; Selan's gateway answers 426 and Codex goes on over HTTP.
@@ -81,7 +90,7 @@ export class Fixture {
     t.after(() => { server.closeAllConnections(); server.close() })
     const address = server.address()
     if (address === null || typeof address === 'string') throw new Error('no fixture address')
-    const fixture = new Fixture({ root, url: `http://127.0.0.1:${address.port}`, bodies, mcpAuthorizations })
+    const fixture = new Fixture({ root, url: `http://127.0.0.1:${address.port}`, bodies, mcpAuthorizations, providerAuthorizations })
     await mkdir(join(root, 'workspace'))
     return fixture
   }

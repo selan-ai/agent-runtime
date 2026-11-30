@@ -84,6 +84,11 @@ export function scenario(agent: Agent): void {
     })
     const id = first.sessionId()
 
+    await t.test("every request to the provider carries the session's token", step, async () => {
+      assert.ok(fixture.providerAuthorizations.length > 0)
+      for (const value of fixture.providerAuthorizations) assert.match(value ?? '', /^Bearer fixture-token-\d+$/)
+    })
+
     await t.test('each session asks for its token', step, async () => {
       const before = tokens
       const session = await runtime.open(options)
