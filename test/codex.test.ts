@@ -1,12 +1,8 @@
-import { mkdir, writeFile } from 'node:fs/promises'
 import type { ServerResponse } from 'node:http'
 import { join } from 'node:path'
 import { scenario } from '#test/support/scenario'
 
 let responses = 0
-
-/** Nothing about the provider: only what keeps Codex from reporting home during the tests. */
-const CONFIG = ['web_search = "disabled"', '[analytics]', 'enabled = false', '[feedback]', 'enabled = false'].join('\n')
 
 /** OpenAI Responses SSE with one output item. */
 function respond(res: ServerResponse, item: object, events: readonly object[]): void {
@@ -29,9 +25,8 @@ scenario({
   lateNotice: 'deferred',
 
   async providers({ fixture, home, token, executable }) {
+    // Made by the session, as on a machine Codex never ran on; its config is written only once that is.
     const codexHome = join(home, '.codex')
-    await mkdir(codexHome, { recursive: true })
-    await writeFile(join(codexHome, 'config.toml'), CONFIG)
     const env = { HOME: home, CODEX_HOME: codexHome, PATH: '/usr/bin:/bin', TMPDIR: home }
     return { claude: null, codex: { baseUrl: `${fixture.url}/v1`, token, options: { env, codexPathOverride: executable ?? undefined } } }
   },

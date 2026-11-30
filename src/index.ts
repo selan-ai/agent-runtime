@@ -1,5 +1,5 @@
 export type {
-  AgentRuntime, AgentSession, HttpMcpServer, McpServer, McpServerState, Prompt, PromptImage,
+  AgentRuntime, AgentSession, HttpMcpServer, McpServer, McpServerState, McpWaits, Prompt, PromptImage,
   SessionEvent, SessionHistory, SessionObserver, SessionOptions, StdioMcpServer, TurnResult,
 } from '#session'
 export { AgentKind, Effort, ImageType, McpState, McpTransport, NoticeDelivery, SessionEventKind, TurnEnding } from '#session'

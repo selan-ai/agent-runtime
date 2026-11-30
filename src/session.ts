@@ -29,11 +29,14 @@ export type SessionEventKind = ValueOf<typeof SessionEventKind>
 export type PromptImage = Readonly<{ type: ImageType; data: Uint8Array }>
 export type Prompt = Readonly<{ text: string; images: readonly PromptImage[] }>
 
+/** How long the agent waits on a server: for it to start, and for one of its tool calls. */
+export type McpWaits = Readonly<{ startupMs: number; toolMs: number }>
 export type HttpMcpServer = Readonly<{
-  name: string; transport: typeof McpTransport.http; url: string; headers: Readonly<Record<string, string>>
+  name: string; transport: typeof McpTransport.http; url: string; headers: Readonly<Record<string, string>>; waits: McpWaits
 }>
 export type StdioMcpServer = Readonly<{
   name: string; transport: typeof McpTransport.stdio; command: string; args: readonly string[]; env: Readonly<Record<string, string>>
+  waits: McpWaits
 }>
 export type McpServer = HttpMcpServer | StdioMcpServer
 export type McpServerState = Readonly<{ name: string; state: McpState }>

@@ -102,11 +102,11 @@ export function scenario(agent: Agent): void {
     })
 
     await t.test('MCP servers over stdio and HTTP connect and reconnect', step, async () => {
-      await untilConnected(first, 'fixture')
-      await untilConnected(first, 'remote')
+      await untilConnected(first, 'fixture', 10_000)
+      await untilConnected(first, 'remote', 10_000)
       assert.ok(fixture.mcpAuthorizations.length > 0 && fixture.mcpAuthorizations.every(value => value === REMOTE_MCP_TOKEN))
       await first.reconnectMcpServer('fixture')
-      await untilConnected(first, 'fixture')
+      await untilConnected(first, 'fixture', 10_000)
     })
 
     await t.test('the agent calls an MCP tool', step, async () => {
@@ -197,6 +197,18 @@ export function scenario(agent: Agent): void {
       const resumed = fixture.requestsWith('after the move').at(-1) ?? ''
       assert.ok(resumed.includes('first question') && resumed.includes('after reply'))
       await moved.close()
+    })
+
+    await t.test('a server slower to start than the agent waits by default is waited for as long as it asks', { timeout: 90_000 }, async () => {
+      const slow = { ...MCP_FIXTURE, name: 'slow', env: { FIXTURE_START_MS: '35000' }, waits: { startupMs: 45_000, toolMs: 45_000 } }
+      const session = await runtime.open({ ...options, mcpServers: [slow] })
+      try {
+        await untilConnected(session, 'slow', 55_000)
+      } finally {
+        await session.close()
+      }
+      // And a session with none waits on nothing.
+      await (await runtime.open({ ...options, mcpServers: [] })).close()
     })
 
     const third = await runtime.open({ ...options, resume: history })

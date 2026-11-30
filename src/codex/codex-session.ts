@@ -1,3 +1,4 @@
+import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { z } from 'zod'
 import { BaseSession } from '#base-session'
@@ -51,9 +52,11 @@ function userInput(prompt: Prompt) {
 
 /** Codex reads MCP servers from its config; a thread's own config is sent on stdin, not on a command line. */
 function mcpConfig(server: McpServer) {
+  // Each server's own: Codex's defaults, 10 s to start and 60 s a call, are shorter than a connector or `npx -y` takes.
+  const waits = { startup_timeout_sec: Math.ceil(server.waits.startupMs / 1000), tool_timeout_sec: Math.ceil(server.waits.toolMs / 1000) }
   return server.transport === McpTransport.http
-    ? { url: server.url, http_headers: { ...server.headers } }
-    : { command: server.command, args: [...server.args], env: { ...server.env } }
+    ? { url: server.url, http_headers: { ...server.headers }, ...waits }
+    : { command: server.command, args: [...server.args], env: { ...server.env }, ...waits }
 }
 
 /** Codex finds a thread's rollout by the id at the end of its name, wherever under `sessions` it is. */
@@ -76,6 +79,8 @@ async function openThread(server: AppServer, session: SessionOptions): Promise<z
     : await server.request('thread/resume', { ...thread, threadId: session.resume.id, excludeTurns: true })
   return ThreadOpened.parse(answer).thread
 }
+
+const UNREPORTED = ['--config', 'analytics.enabled=false', '--config', 'feedback.enabled=false']
 
 /** One `codex app-server` and one thread for the whole session. */
 export class CodexSession extends BaseSession {
@@ -101,10 +106,13 @@ export class CodexSession extends BaseSession {
    */
   static async open(d: { provider: CodexProvider; session: SessionOptions }): Promise<CodexSession> {
     const { options } = d.provider
+    // Codex will not start on a CODEX_HOME that does not exist, and a fresh machine has none.
+    await mkdir(options.env.CODEX_HOME, { recursive: true })
     if (d.session.resume !== null) await restoreHistory(restoredFile(options.env.CODEX_HOME, d.session.resume.id), d.session.resume)
     const launch = {
       executable: options.codexPathOverride ?? codexBinary(),
-      args: ['--config', `openai_base_url=${JSON.stringify(d.provider.baseUrl)}`],
+      // An unattended session reports nothing home: Codex's analytics and feedback go to OpenAI, not the provider.
+      args: ['--config', `openai_base_url=${JSON.stringify(d.provider.baseUrl)}`, ...UNREPORTED],
       env: { ...options.env, CODEX_API_KEY: await d.provider.token() },
     }
     let session: CodexSession | null = null

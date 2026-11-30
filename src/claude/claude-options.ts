@@ -11,6 +11,15 @@ function mcpConfig(server: McpServer): McpServerConfig {
     : { type: 'stdio', command: server.command, args: [...server.args], env: { ...server.env } }
 }
 
+/** Claude Code waits on every server alike, as its environment says: as long as the slowest of them asks. */
+function claudeWaits(servers: readonly McpServer[]): Record<string, string> {
+  if (servers.length === 0) return {}
+  return {
+    MCP_TIMEOUT: String(Math.max(...servers.map(server => server.waits.startupMs))),
+    MCP_TOOL_TIMEOUT: String(Math.max(...servers.map(server => server.waits.toolMs))),
+  }
+}
+
 /** Where Claude Code keeps a session's file: under `~/.claude/projects`, by its working directory with every other character a dash. */
 export function historyFile(home: string, cwd: string, id: string): string {
   return join(home, '.claude', 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'), `${id}.jsonl`)
@@ -29,7 +38,7 @@ export function claudeOptions(d: { provider: ClaudeProvider; token: string; id: 
     permissionMode: 'bypassPermissions',
     allowDangerouslySkipPermissions: true,
     ...options,
-    env: { ...options.env, ANTHROPIC_BASE_URL: d.provider.baseUrl, ANTHROPIC_AUTH_TOKEN: d.token },
+    env: { ...options.env, ...claudeWaits(session.mcpServers), ANTHROPIC_BASE_URL: d.provider.baseUrl, ANTHROPIC_AUTH_TOKEN: d.token },
     cwd: session.cwd,
     model: session.model,
     effort: session.effort ?? undefined,
