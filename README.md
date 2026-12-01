@@ -7,6 +7,10 @@ One session interface for two coding agents, for running them unattended from No
 
 Each session keeps one agent process for all its turns, so a running turn can take a notice, be interrupted, and report its MCP servers. Version 0.x: the interface may still change.
 
+```sh
+npm install @selan/agent-runtime
+```
+
 ```ts
 import { createRuntime, TurnEnding } from '@selan/agent-runtime'
 
