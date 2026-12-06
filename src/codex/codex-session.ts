@@ -54,9 +54,11 @@ function userInput(prompt: Prompt) {
 function mcpConfig(server: McpServer) {
   // Each server's own: Codex's defaults, 10 s to start and 60 s a call, are shorter than a connector or `npx -y` takes.
   const waits = { startup_timeout_sec: Math.ceil(server.waits.startupMs / 1000), tool_timeout_sec: Math.ceil(server.waits.toolMs / 1000) }
+  // Codex defers every server's tools behind its tool search, for a model its catalog says can search, unless kept out of it.
+  const loading = server.alwaysLoad ? { omit_tools_from: ['deferred'] } : {}
   return server.transport === McpTransport.http
-    ? { url: server.url, http_headers: { ...server.headers }, ...waits }
-    : { command: server.command, args: [...server.args], env: { ...server.env }, ...waits }
+    ? { url: server.url, http_headers: { ...server.headers }, ...waits, ...loading }
+    : { command: server.command, args: [...server.args], env: { ...server.env }, ...waits, ...loading }
 }
 
 /** Codex finds a thread's rollout by the id at the end of its name, wherever under `sessions` it is. */

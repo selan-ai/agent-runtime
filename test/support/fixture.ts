@@ -13,6 +13,7 @@ import type { AgentSession, McpServer, SessionEvent, SessionObserver } from '@se
 export const MCP_FIXTURE: McpServer = {
   name: 'fixture', transport: 'stdio', command: process.execPath,
   args: [fileURLToPath(new URL('./mcp-server.mjs', import.meta.url))], env: {}, waits: { startupMs: 30_000, toolMs: 30_000 },
+  alwaysLoad: false,
 }
 export const REMOTE_MCP_TOKEN = 'Bearer fixture-token'
 
@@ -97,7 +98,10 @@ export class Fixture {
 
   /** The MCP server at `/mcp`, reached by a bearer token as a hosted connector is. */
   get remoteMcp(): McpServer {
-    return { name: 'remote', transport: 'http', url: `${this.url}/mcp`, headers: { Authorization: REMOTE_MCP_TOKEN }, waits: { startupMs: 30_000, toolMs: 30_000 } }
+    return {
+      name: 'remote', transport: 'http', url: `${this.url}/mcp`, headers: { Authorization: REMOTE_MCP_TOKEN },
+      waits: { startupMs: 30_000, toolMs: 30_000 }, alwaysLoad: false,
+    }
   }
 
   get cwd(): string {

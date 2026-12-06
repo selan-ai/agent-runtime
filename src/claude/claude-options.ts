@@ -6,9 +6,11 @@ import { McpTransport, type McpServer, type Prompt, type SessionOptions } from '
 import type { ClaudeProvider } from '#runtime'
 
 function mcpConfig(server: McpServer): McpServerConfig {
+  // False is left out, not sent: Claude Code's own `false` is not its default, and also defers a tool its server marks to load always.
+  const loading = server.alwaysLoad ? { alwaysLoad: true } : {}
   return server.transport === McpTransport.http
-    ? { type: 'http', url: server.url, headers: { ...server.headers } }
-    : { type: 'stdio', command: server.command, args: [...server.args], env: { ...server.env } }
+    ? { type: 'http', url: server.url, headers: { ...server.headers }, ...loading }
+    : { type: 'stdio', command: server.command, args: [...server.args], env: { ...server.env }, ...loading }
 }
 
 /** Claude Code waits on every server alike, as its environment says: as long as the slowest of them asks. */

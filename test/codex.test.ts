@@ -2,7 +2,14 @@ import type { ServerResponse } from 'node:http'
 import { join } from 'node:path'
 import { scenario } from '#test/support/scenario'
 
+/** Codex names each deferred MCP server's namespace on a line of its own, under this one. */
+const DEFERRED = /Deferred tool namespaces:\n((?:- .+\n)*)/
 let responses = 0
+
+/** The servers of the namespaces named, sorted: Codex names one's `mcp__<server>`. */
+function servers(namespaces: readonly string[]): string[] {
+  return namespaces.flatMap(namespace => /^mcp__(.+)$/.exec(namespace)?.[1] ?? []).sort()
+}
 
 /** OpenAI Responses SSE with one output item. */
 function respond(res: ServerResponse, item: object, events: readonly object[]): void {
@@ -23,12 +30,23 @@ scenario({
   model: 'gpt-5.4',
   otherModel: 'claude-opus-5-5',
   lateNotice: 'deferred',
+  // Codex searches tools for a model its catalog says can: gpt-5.4 is not in it, gpt-5.5 is.
+  toolSearchModel: 'gpt-5.5',
 
   async providers({ fixture, home, token, executable }) {
     // Made by the session, as on a machine Codex never ran on; its config is written only once that is.
     const codexHome = join(home, '.codex')
     const env = { HOME: home, CODEX_HOME: codexHome, PATH: '/usr/bin:/bin', TMPDIR: home }
     return { claude: null, codex: { baseUrl: `${fixture.url}/v1`, token, options: { env, codexPathOverride: executable ?? undefined } } }
+  },
+
+  mcpExposure(body) {
+    const request = JSON.parse(body)
+    const offered = request.tools.filter((tool: { type: string }) => tool.type === 'namespace').map((tool: { name: string }) => tool.name)
+    const texts: string[] = request.input.flatMap((item: { type: string; content: { text?: string }[] }) =>
+      item.type === 'message' ? item.content.map(part => part.text ?? '') : [])
+    const deferred = texts.flatMap(text => DEFERRED.exec(text)?.[1]?.split('\n').map(line => line.slice('- '.length)) ?? [])
+    return { upFront: servers(offered), deferred: servers(deferred) }
   },
 
   lastText(body) {
