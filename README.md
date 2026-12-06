@@ -48,6 +48,7 @@ Each agent's provider says where its model is (`baseUrl`), how it signs in (`tok
 - A sub-agent's words are not the session's: Claude's carry a `parent_tool_use_id`, Codex's come on threads of their own. Codex tells the parent of a finished sub-agent inside the parent's next turn.
 - The observer also gets every message the agent sends as it sends it (`native`: an Agent SDK message, or a Codex notification `{ method, params }`), for what this interface does not cover, such as a transcript or background work.
 - MCP credentials and the system prompt go in on stdin (`initialize`, thread config), never on a command line.
+- A server's `alwaysLoad` offers its tools from the first request, never behind the agent's tool search: Claude Code's `alwaysLoad` (which, the SDK says, also holds the start until that server connects, at most 5 s), Codex's `omit_tools_from = ["deferred"]` (Codex defers MCP tools for a model its catalog says can search tools, such as gpt-5.5). `false` leaves each agent's default.
 - `history()` is the agent's own file for the session; `open({ resume: history })` writes it back under the agent's home, on any machine, and resumes in the same `cwd`.
 
 ## Compared with the Agent Client Protocol

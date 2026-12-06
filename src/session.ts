@@ -33,10 +33,14 @@ export type Prompt = Readonly<{ text: string; images: readonly PromptImage[] }>
 export type McpWaits = Readonly<{ startupMs: number; toolMs: number }>
 export type HttpMcpServer = Readonly<{
   name: string; transport: typeof McpTransport.http; url: string; headers: Readonly<Record<string, string>>; waits: McpWaits
+  /** Its tools are offered from the first request, never behind the agent's tool search; false leaves the agent's default. */
+  alwaysLoad: boolean
 }>
 export type StdioMcpServer = Readonly<{
   name: string; transport: typeof McpTransport.stdio; command: string; args: readonly string[]; env: Readonly<Record<string, string>>
   waits: McpWaits
+  /** Its tools are offered from the first request, never behind the agent's tool search; false leaves the agent's default. */
+  alwaysLoad: boolean
 }>
 export type McpServer = HttpMcpServer | StdioMcpServer
 export type McpServerState = Readonly<{ name: string; state: McpState }>

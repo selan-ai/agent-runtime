@@ -4,7 +4,14 @@ import { join } from 'node:path'
 import { scenario } from '#test/support/scenario'
 
 const MODEL = 'claude-opus-5-5'
+/** Claude Code names each deferred tool on a line of its own, under this sentence. */
+const DEFERRED = /The following deferred tools are now available via ToolSearch\..*\n((?:.+\n)*)/
 let messages = 0
+
+/** The servers of the MCP tools named, sorted: Claude Code names one's tool `mcp__<server>__<tool>`. */
+function servers(tools: readonly string[]): string[] {
+  return [...new Set(tools.flatMap(tool => /^mcp__(.+?)__/.exec(tool)?.[1] ?? []))].sort()
+}
 
 /** Anthropic Messages SSE with one content block, started empty and filled by one delta. */
 function respond(res: ServerResponse, block: object, delta: object, stopReason: string): void {
@@ -27,13 +34,22 @@ scenario({
   model: MODEL,
   otherModel: 'gpt-5.4',
   lateNotice: 'accepted',
+  toolSearchModel: MODEL,
 
-  async providers({ fixture, home, token, executable }) {
+  async providers({ fixture, home, token, executable, toolSearch }) {
     await mkdir(home, { recursive: true })
-    // Tool search would defer MCP tools behind a ToolSearch call the fixture does not script.
-    const env = { HOME: home, PATH: '/usr/bin:/bin', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', ENABLE_TOOL_SEARCH: 'false' }
+    // Tool search would defer MCP tools behind a ToolSearch call the fixture does not script, but for the step that checks it.
+    const env = { HOME: home, PATH: '/usr/bin:/bin', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', ENABLE_TOOL_SEARCH: String(toolSearch) }
     const options = { env, disallowedTools: ['WebFetch'], pathToClaudeCodeExecutable: executable ?? undefined }
     return { claude: { baseUrl: fixture.url, token, options }, codex: null }
+  },
+
+  mcpExposure(body) {
+    const request = JSON.parse(body)
+    const texts: string[] = request.messages.flatMap((message: { content: string | { text?: string }[] }) =>
+      typeof message.content === 'string' ? [message.content] : message.content.map(block => block.text ?? ''))
+    const deferred = texts.flatMap(text => DEFERRED.exec(text)?.[1]?.split('\n') ?? [])
+    return { upFront: servers(request.tools.map((tool: { name: string }) => tool.name)), deferred: servers(deferred) }
   },
 
   /**

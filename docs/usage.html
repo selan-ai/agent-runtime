@@ -62,7 +62,8 @@ const runtime = createRuntime({
   instructions: 'You work on the payments service.',   // appended to the agent's system prompt
   mcpServers: [
     { name: 'gitlab', transport: McpTransport.http, url: `${gateway}/gitlab/mcp`, headers: { Authorization: `Bearer ${token}` },
-      waits: { startupMs: 30_000, toolMs: 300_000 } },   // Codex is given each server's own; Claude Code the longest
+      waits: { startupMs: 30_000, toolMs: 300_000 },     // Codex is given each server's own; Claude Code the longest
+      alwaysLoad: false },                               // true offers its tools from the first request, never behind tool search
   ],
   resume: null,                         // or an earlier session.history()
   observer: { event: event =&gt; console.log(event) },

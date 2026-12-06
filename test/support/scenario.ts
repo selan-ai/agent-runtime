@@ -17,9 +17,16 @@ export interface Agent {
   otherModel: string
   /**
    * This agent's provider, pointed at the fixture with `home` as its home, and the other agent's null. `executable`
-   * replaces the binary the SDK ships, when given.
+   * replaces the binary the SDK ships, when given. `toolSearch` turns the agent's tool search on where the provider
+   * decides it (Claude Code's environment); Codex decides it by the model.
    */
-  providers(d: { fixture: Fixture; home: string; token: () => Promise<string>; executable: string | null }): Promise<AgentProviders>
+  providers(d: {
+    fixture: Fixture; home: string; token: () => Promise<string>; executable: string | null; toolSearch: boolean
+  }): Promise<AgentProviders>
+  /** A model for which, with `toolSearch`, the agent defers MCP tools behind its tool search. */
+  toolSearchModel: string
+  /** The MCP servers whose tools a provider request offers up front, and those it names as deferred behind tool search. */
+  mcpExposure(body: string): Readonly<{ upFront: string[]; deferred: string[] }>
   /** The text a provider request ends on. */
   lastText(body: string): string
   /** The reasoning effort a provider request asks for, if any. */
@@ -54,8 +61,9 @@ export function scenario(agent: Agent): void {
     })
     let tokens = 0
     const token = async () => `fixture-token-${++tokens}`
-    const providers = (home: string, executable: string | null) => agent.providers({ fixture, home: join(fixture.root, home), token, executable })
-    const runtime = createRuntime(await providers('home', null))
+    const providers = (home: string, executable: string | null, toolSearch: boolean) =>
+      agent.providers({ fixture, home: join(fixture.root, home), token, executable, toolSearch })
+    const runtime = createRuntime(await providers('home', null, false))
     const recorder = new Recorder()
     const options: SessionOptions = {
       cwd: fixture.cwd, model: agent.model, effort: null, instructions: 'fixture instructions',
@@ -68,7 +76,7 @@ export function scenario(agent: Agent): void {
     })
 
     await t.test('an executable that does not exist is not opened', step, async () => {
-      const missing = createRuntime(await providers('home', join(fixture.root, 'missing')))
+      const missing = createRuntime(await providers('home', join(fixture.root, 'missing'), false))
       await assert.rejects(missing.open(options), OpenFailed)
     })
 
@@ -117,6 +125,25 @@ export function scenario(agent: Agent): void {
     await t.test('the agent calls an MCP tool', step, async () => {
       assert.equal((await first.runTurn(prompt('call the tool'))).kind, 'completed')
       assert.ok(fixture.requestsWith('pong').length > 0, 'the tool answer reaches the model')
+    })
+
+    await t.test('a server that loads always offers its tools up front, the others wait behind tool search', step, async () => {
+      const searching = createRuntime(await providers('searching', null, true))
+      const servers = [
+        { ...MCP_FIXTURE, name: 'loaded_stdio', alwaysLoad: true }, { ...MCP_FIXTURE, name: 'deferred_stdio' },
+        { ...fixture.remoteMcp, name: 'loaded_http', alwaysLoad: true }, { ...fixture.remoteMcp, name: 'deferred_http' },
+      ]
+      const session = await searching.open({ ...options, model: agent.toolSearchModel, mcpServers: servers })
+      try {
+        // Each one connected first, so a server missing from the request is deferred, not still starting.
+        for (const server of servers) await untilConnected(session, server.name, 10_000)
+        assert.equal((await session.runTurn(prompt('which tools'))).kind, 'completed')
+      } finally {
+        await session.close()
+      }
+      const [request] = fixture.requestsWith('which tools')
+      assert.ok(request)
+      assert.deepEqual(agent.mcpExposure(request), { upFront: ['loaded_http', 'loaded_stdio'], deferred: ['deferred_http', 'deferred_stdio'] })
     })
 
     await t.test("a sub-agent's words are not the session's", step, async () => {
@@ -195,7 +222,7 @@ export function scenario(agent: Agent): void {
     })
 
     await t.test('a session moved to another home resumes there', step, async () => {
-      const elsewhere = createRuntime(await providers('elsewhere', null))
+      const elsewhere = createRuntime(await providers('elsewhere', null, false))
       const moved = await elsewhere.open({ ...options, resume: await second.history() })
       t.after(() => moved.close())
       assert.equal((await moved.runTurn(prompt('after the move'))).kind, 'completed')
