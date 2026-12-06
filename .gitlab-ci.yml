@@ -5,3 +5,23 @@ e2e:
   script:
     - chown -R node:node .
     - su node -s /bin/sh -c 'npm ci --no-audit --no-fund && npm run e2e'
+
+# A `v<version>` tag publishes that version to npm by npm's trusted publishing: GitLab's OIDC token for npm's audience,
+# never a stored npm token. npm trusts this file and the `npm` environment alone (`npm trust gitlab`), and `v*` tags
+# are protected, so only a maintainer's tag publishes.
+publish:
+  image: node:26
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
+  needs: [e2e]
+  environment: npm
+  id_tokens:
+    NPM_ID_TOKEN:
+      aud: npm:registry.npmjs.org
+    SIGSTORE_ID_TOKEN:
+      aud: sigstore
+  script:
+    - test "v$(node -p 'require("./package.json").version')" = "$CI_COMMIT_TAG"
+    - npm ci --no-audit --no-fund
+    - npm run build
+    - npm publish --access public --provenance
